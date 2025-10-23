@@ -1,6 +1,6 @@
 import cv2 as cv
 from loguru import logger
-from src.IOHandler.reader import get_matrices, find_all_files
+from src.IOHandler.reader import get_matrices
 import numpy as np
 import sys
 
@@ -11,12 +11,13 @@ def display(win_name:str, matrix: np.ndarray) -> None:
     cv.destroyAllWindows()
 
 def main():
-    files = find_all_files()
-    matrices = get_matrices(files=files)
+    matrices = get_matrices(None)
     if matrices is None:
         sys.exit(0)
+    count = 0
     for mat in matrices:
-        display("Window", mat)
+        display(f"Window - {count + 1}", mat)
+        count += 1
         
 
 if __name__ == "__main__":

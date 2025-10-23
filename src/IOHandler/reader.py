@@ -1,3 +1,4 @@
+from typing import overload
 from loguru import logger
 from src.params import IMAGE_DIR
 from subprocess import run
@@ -15,17 +16,19 @@ def find_all_files() -> list[str] | None:
     return files
 
 def get_matrix(filename: str) -> np.ndarray | None:
-    im_frame = cv.imread(filename, flags=cv.IMREAD_GRAYSCALE) # TODO: to verify 
+    im_frame = cv.imread(filename, flags=cv.IMREAD_GRAYSCALE)
     if im_frame is None:
         logger.warning(f"None matrix for file: {filename}")
         return None
     np_frame = np.array(im_frame)
-    return np_frame
+    binary_frame = np.where(np_frame > 127, 255, 0).astype(np.uint8)
+    return binary_frame
 
 def get_matrices(files: list[str] | None) -> list[np.ndarray] | None:
     if files is None:
-        logger.warning("No files to load")
-        return None
+        files = find_all_files()
+        matricies = get_matrices(files=files if files is not None else [])
+        return matricies
     matrices = []
     for file in files:
         current_mat = get_matrix(file)
