@@ -1,10 +1,11 @@
-from typing import overload
 from loguru import logger
 from src.params import IMAGE_DIR
 from subprocess import run
 import numpy as np
 import cv2 as cv
+from src.Timer.Timer import Timer
 
+@Timer()
 def find_all_files() -> list[str] | None:
     result = run(["ls", IMAGE_DIR], capture_output=True)
     if result.returncode != 0:
@@ -15,14 +16,15 @@ def find_all_files() -> list[str] | None:
     files = [IMAGE_DIR + "/" + filename for filename in res]
     return files
 
+
 def get_matrix(filename: str) -> np.ndarray | None:
-    im_frame = cv.imread(filename, flags=cv.IMREAD_GRAYSCALE)
+    im_frame = cv.imread(filename, flags=cv.IMREAD_COLOR_RGB)
     if im_frame is None:
         logger.warning(f"None matrix for file: {filename}")
         return None
     np_frame = np.array(im_frame)
-    binary_frame = np.where(np_frame > 127, 255, 0).astype(np.uint8)
-    return binary_frame
+    return np_frame
+
 
 def get_matrices(files: list[str] | None) -> list[np.ndarray] | None:
     if files is None:
@@ -37,9 +39,26 @@ def get_matrices(files: list[str] | None) -> list[np.ndarray] | None:
         matrices.append(current_mat)
     return matrices
 
+@Timer()
+def filter_matricies(
+    matricies: list[np.ndarray] | None,
+    threshold: float | int = 127,
+    min: int = 0,
+    max: int = 255,
+) -> list[np.ndarray] | None:
+    if matricies is None:
+        return None
+    filtered_mat = []
+    for mat in matricies:
+        gray_mat = cv.cvtColor(mat, cv.COLOR_RGB2GRAY)
+        filtered_mat.append(np.where(gray_mat > threshold, max, min).astype(np.uint8))
+    return filtered_mat
+
+
 def main():
     files = find_all_files()
     print(files)
+
 
 if __name__ == "__main__":
     main()
