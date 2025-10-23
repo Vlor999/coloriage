@@ -9,6 +9,8 @@ from src.params import COLORS, COLOR_PANEL_SIZE
 
 # Initialize global variable
 TRIANGLE_COLOR = COLORS["RED"]
+COLORED_TRIANGLES = set()  # Pour suivre les triangles coloriés
+IS_COMPLETE = False  # Pour bloquer le coloriage une fois terminé
 
 def should_colorize_triangle(tri, points, triangle_index: int, threshold: float) -> bool:
     """Check if a triangle should be colorized based on its largest segment"""
@@ -23,6 +25,12 @@ def should_colorize_triangle(tri, points, triangle_index: int, threshold: float)
     return largest_seg >= threshold
 
 def update_matrix(matrix: np.ndarray, triangle: np.ndarray, color: tuple[int, int, int], threshold: float | int = 5, tri=None, points=None, triangle_index: int = -1) -> np.ndarray:
+    global COLORED_TRIANGLES, IS_COMPLETE
+    
+    # Si déjà terminé, ne rien faire
+    if IS_COMPLETE:
+        return matrix
+    
     logger.debug("Changing the color of the triangle and eligible neighbors")
     
     # Always colorize the clicked triangle
