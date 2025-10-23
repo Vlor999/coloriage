@@ -1,25 +1,126 @@
 import cv2 as cv
 from loguru import logger
 from src.IOHandler.reader import get_matrices, filter_matricies
-from src.triangulation.triangulation import triangulation
+from src.triangulation.triangulation import triangulation, get_points_from_position, largest_segment_triangle, get_neighbor_triangles
 import numpy as np
 import sys
 from typing import Any
+from src.params import COLORS, COLOR_PANEL_SIZE
 
-def get_points_from_position(x: int, y: int, points, triangles) -> tuple | None:
-    mouse_point = np.array([y, x])
-    triangle_index = triangles.find_simplex(mouse_point)
-    if triangle_index < 0: 
-        return None
+# Initialize global variable
+TRIANGLE_COLOR = COLORS["RED"]
+
+def should_colorize_triangle(tri, points, triangle_index: int, threshold: float) -> bool:
+    """Check if a triangle should be colorized based on its largest segment"""
+    triangle_vertices = tri.simplices[triangle_index]
+    p1 = points[triangle_vertices[0]][::-1]  # Convert to (x, y)
+    p2 = points[triangle_vertices[1]][::-1]
+    p3 = points[triangle_vertices[2]][::-1]
     
-    triangle_vertices = triangles.simplices[triangle_index]
-    p1 = tuple(points[triangle_vertices[0]][::-1])
-    p2 = tuple(points[triangle_vertices[1]][::-1])
-    p3 = tuple(points[triangle_vertices[2]][::-1])
+    triangle_points = np.array([p1, p2, p3])
+    largest_seg = largest_segment_triangle(triangle_points)
     
-    return p1, p2, p3
+    return largest_seg >= threshold
+
+def update_matrix(matrix: np.ndarray, triangle: np.ndarray, color: tuple[int, int, int], threshold: float | int = 5, tri=None, points=None, triangle_index: int = -1) -> np.ndarray:
+    logger.debug("Changing the color of the triangle and eligible neighbors")
+    
+    # Always colorize the clicked triangle
+    triangle_points = np.array(triangle, dtype=np.int32)
+    largest_seg = largest_segment_triangle(triangle_points)
+    logger.debug(f"Main triangle largest segment: {largest_seg}")
+    cv.fillPoly(matrix, [triangle_points], color)
+    
+    # If we have triangulation data, check neighbors
+    # if tri is not None and points is not None and triangle_index >= 0:
+    #     neighbor_indices = get_neighbor_triangles(tri, triangle_index)
+    #     logger.debug(f"Found {len(neighbor_indices)} neighbor triangles")
+        
+    #     for neighbor_idx in neighbor_indices:
+    #         if should_colorize_triangle(tri, points, neighbor_idx, threshold):
+    #             # Get neighbor triangle points
+    #             neighbor_vertices = tri.simplices[neighbor_idx]
+    #             np1 = tuple(points[neighbor_vertices[0]][::-1])
+    #             np2 = tuple(points[neighbor_vertices[1]][::-1])
+    #             np3 = tuple(points[neighbor_vertices[2]][::-1])
+                
+    #             neighbor_triangle = np.array([np1, np2, np3], dtype=np.int32)
+    #             neighbor_largest_seg = largest_segment_triangle(neighbor_triangle)
+    #             logger.debug(f"Neighbor triangle {neighbor_idx} largest segment: {neighbor_largest_seg}")
+                
+    #             cv.fillPoly(matrix, [neighbor_triangle], color)
+    
+    return matrix
+
+def handle_mouse_move(img, x, y, font, points, tri, win_name):
+    cv.putText(img, f"Position: ({x}, {y})", (10, 30), font, 0.7, COLORS["BLACK"], 2)
+    points = get_points_from_position(x, y, points=points, triangles=tri)
+
+    if points is not None:
+        p1, p2, p3 = points
+
+        cv.line(img, p1, p2, TRIANGLE_COLOR, 2)
+        cv.line(img, p2, p3, TRIANGLE_COLOR, 2)
+        cv.line(img, p1, p3, TRIANGLE_COLOR, 2)
+
+    else:
+        cv.putText(
+            img, "Outside triangulation", (10, 60), font, 0.7, COLORS["BLACK"], 2
+        )
+
+    cv.imshow(win_name, img)
+
+def handle_click(x, y, points, params, img, win_name, threshold: float = 1.0):
+    global TRIANGLE_COLOR
+    tri = params["tri"]
+    (all_colors, number_col, size) = params["array_info"]
+    logger.info(f"Left click: ({x}, {y})")
+    selected_color: tuple[int, int, int] = COLORS["RED"]
+    if x > number_col:
+        logger.debug(f"get color")
+        y_color = (y // size) * size
+        selected_color = all_colors.get(y_color, COLORS["RED"])
+        TRIANGLE_COLOR = selected_color
+    else:
+        logger.debug(f"fill triangle")
+        # Find triangle index and points
+        mouse_point = np.array([y, x])
+        triangle_index = tri.find_simplex(mouse_point)
+        
+        if triangle_index >= 0:
+            triangle_points = get_points_from_position(x, y, points=points, triangles=tri)
+            
+            if triangle_points is not None:
+                p1, p2, p3 = triangle_points
+                triangle = np.array([p1, p2, p3])
+                
+                # Update the persistent matrix stored in params with neighbor checking
+                params["matrix"] = update_matrix(
+                    params["matrix"], 
+                    triangle, 
+                    TRIANGLE_COLOR, 
+                    threshold=threshold,
+                    tri=tri,
+                    points=points,
+                    triangle_index=triangle_index
+                )
+                
+                # Update the current image copy and display it
+                img = update_matrix(
+                    img, 
+                    triangle, 
+                    TRIANGLE_COLOR, 
+                    threshold=threshold,
+                    tri=tri,
+                    points=points,
+                    triangle_index=triangle_index
+                )
+                cv.imshow(win_name, img)
+
+    logger.debug(f"Selected color: {selected_color}")
 
 def mouse_event(event: int, x: int, y: int, flags: int, params: Any | None):
+    global TRIANGLE_COLOR
     if params is None or not isinstance(params, dict):
         return
     win_name = params.get("win_name", "window")
@@ -28,37 +129,17 @@ def mouse_event(event: int, x: int, y: int, flags: int, params: Any | None):
     points = params["points"]
     pass_event = True
     font = cv.FONT_HERSHEY_SIMPLEX
-    
-    if event == cv.EVENT_MOUSEMOVE:
-        # Continuously display mouse position
-        cv.putText(img, f"Position: ({x}, {y})", (10, 30), font, 0.7, (0, 255, 0), 2)
-        
-        mouse_point = np.array([y, x])
-        triangle_index = tri.find_simplex(mouse_point)
 
-        points = get_points_from_position(x, y, points=points, triangles=tri)
-        
-        if points is not None:
-            p1, p2, p3 = points
-            
-            # Draw the triangle
-            cv.line(img, p1, p2, (0, 0, 255), 2)  # Red line
-            cv.line(img, p2, p3, (0, 0, 255), 2)
-            cv.line(img, p1, p3, (0, 0, 255), 2)
-            
-            cv.putText(img, f"Triangle: {triangle_index}", (10, 60), font, 0.7, (0, 255, 255), 2)
-        else:
-            cv.putText(img, "Outside triangulation", (10, 60), font, 0.7, (0, 0, 255), 2)
-        
-        cv.imshow(win_name, img)
+    if event == cv.EVENT_MOUSEMOVE:
+        handle_mouse_move(img, x, y, font, points, tri, win_name)
         pass_event = False
     elif event == cv.EVENT_LBUTTONDOWN:
-        logger.info(f"Left click: ({x}, {y})")
-        cv.putText(img, f"{x},{y}", (x, y), font, 1, (255, 0, 0), 2)
+        handle_click(x, y, points, params, img, win_name)
+        pass_event = False
     elif event == cv.EVENT_RBUTTONDOWN:
         logger.info(f"Right click: ({x}, {y})")
         r, g, b = img[y, x]
-        cv.putText(img, f"{r},{g},{b}", (x, y), font, 1, (255, 255, 0), 2)
+        cv.putText(img, f"{r},{g},{b}", (x, y), font, 1, COLORS["BLACK"], 2)
     else:
         pass_event = False
 
@@ -66,14 +147,28 @@ def mouse_event(event: int, x: int, y: int, flags: int, params: Any | None):
         cv.imshow(win_name, img)
 
 
-def display(win_name: str, matrix: np.ndarray, filtered_matrix: np.ndarray) -> None:
+def display(
+    win_name: str,
+    matrix: np.ndarray,
+    filtered_matrix: np.ndarray,
+    all_colors: dict,
+    number_col: int,
+    size: int,
+) -> None:
     logger.debug(f"Window: {win_name}")
     tri, points = triangulation(filtered_matrix)
     cv.namedWindow(win_name)
     cv.imshow(win_name, matrix)
 
-    # register callback
-    params = {"matrix": matrix, "win_name": win_name, "tri": tri, "points": points}
+    params = {
+        "matrix": matrix,
+        "win_name": win_name,
+        "tri": tri,
+        "points": points,
+        "array_info": (all_colors, number_col, size),
+        "selected_color": COLORS["RED"],
+    }
+
     cv.setMouseCallback(win_name, mouse_event, param=params)
 
     while True:
@@ -85,6 +180,71 @@ def display(win_name: str, matrix: np.ndarray, filtered_matrix: np.ndarray) -> N
     cv.destroyWindow(win_name)
 
 
+def add_color_to_vect(
+    vect: np.ndarray,
+    color: tuple[int, int, int],
+    starting_position: int,
+    size: int = 50,
+) -> dict:
+    logger.debug("🏁 Adding new color to the map")
+    nl, nc, n_color = vect.shape
+    start_row = starting_position
+    end_row = min(start_row + size, nl)
+    end_col = min(size, nc)
+
+    color_square = np.full(
+        (end_row - start_row, end_col, n_color), color, dtype=vect.dtype
+    )
+
+    vect[start_row:end_row, 0:end_col] = color_square
+    return {starting_position: color}
+
+
+def add_all_colors(
+    color_panel, colors: list[tuple[int, int, int]], size: int = 50
+) -> dict:
+    logger.debug("🏁 Adding all the colors to the table of color")
+    all_colors = {}
+    for i, color in enumerate(colors):
+        all_colors.update(
+            add_color_to_vect(
+                vect=color_panel,
+                color=color,
+                starting_position=i * size,
+                size=size,
+            )
+        )
+    return all_colors
+
+
+def create_color_panel(
+    matrix_shape: tuple,
+    size: int = 50,
+    colors: list[tuple[int, int, int]] | None = None,
+) -> tuple[np.ndarray, dict]:
+    logger.debug("Starting to add the color panel")
+    number_line, _, number_color = matrix_shape
+    color_panel = np.zeros((number_line, size, number_color), dtype=np.uint8)
+
+    colors = (
+        [
+            COLORS["RED"],
+            COLORS["GREEN"],
+            COLORS["BLUE"],
+            COLORS["CYAN"],
+            COLORS["MAGENTA"],
+            COLORS["WHITE"],
+        ]
+        if colors is None
+        else colors
+    )
+
+    all_colors = add_all_colors(color_panel=color_panel, colors=colors)
+
+    logger.debug(f"all the colors are: {all_colors}")
+    return color_panel, all_colors
+
+
 def main():
     matrices = get_matrices(None)
     filtered_matricies = filter_matricies(matricies=matrices)
@@ -94,8 +254,20 @@ def main():
         sys.exit(0)
 
     for i, mat in enumerate(matrices):
+        color_panel, all_colors = create_color_panel(
+            matrix_shape=mat.shape, size=COLOR_PANEL_SIZE
+        )
+        _, number_col, _ = mat.shape
+        updated_matrix = np.concatenate([mat, color_panel], axis=1)
         filtered_matrix = filtered_matricies[i]
-        display(f"Window - {i + 1}", mat, filtered_matrix)
+        display(
+            f"Window - {i + 1}",
+            updated_matrix,
+            filtered_matrix,
+            all_colors,
+            number_col,
+            COLOR_PANEL_SIZE,
+        )
         break
 
 

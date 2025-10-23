@@ -5,6 +5,7 @@ import numpy as np
 import cv2 as cv
 from src.Timer.Timer import Timer
 
+
 @Timer()
 def find_all_files() -> list[str] | None:
     result = run(["ls", IMAGE_DIR], capture_output=True)
@@ -38,6 +39,7 @@ def get_matrices(files: list[str] | None) -> list[np.ndarray] | None:
             continue
         matrices.append(current_mat)
     return matrices
+
 
 @Timer()
 def filter_matricies(
