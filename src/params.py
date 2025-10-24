@@ -36,3 +36,6 @@ COLORS = {
     "PASTEL_YELLOW": (204, 255, 255),
     "PASTEL_PURPLE": (229, 204, 255),
 }
+
+# Global var
+TRIANGLE_COLOR = COLORS["RED"]
