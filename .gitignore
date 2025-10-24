@@ -13,4 +13,6 @@ wheels/
 # Images
 data/SketchesColoriage
 
+# MacOs
 __MACOSX
+.DS_Store
