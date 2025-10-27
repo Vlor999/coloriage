@@ -1,63 +1,86 @@
 import cv2 as cv
 from loguru import logger
 from src.IOHandler.reader import get_matrices, filter_matricies
-from src.triangulation.triangulation import triangulation, get_points_from_position, largest_segment_triangle, get_neighbor_triangles
+from src.triangulation.triangulation import (
+    triangulation,
+    get_points_from_position,
+)
 import numpy as np
 import sys
 from typing import Any
-from src.params import COLORS, COLOR_PANEL_SIZE
+from src.params import COLOR_PANEL_SIZE
+from src.colors.colors import Colors
 
 # Initialize global variable
-TRIANGLE_COLOR = COLORS["RED"]
+TRIANGLE_COLOR = Colors.RED["value"]
 COLORED_TRIANGLES = set()  # Pour suivre les triangles coloriés
 IS_COMPLETE = False  # Pour bloquer le coloriage une fois terminé
 
-def should_colorize_triangle(tri, points, triangle_index: int, threshold: float) -> bool:
+
+def should_colorize_triangle(
+    tri, points, triangle_index: int, threshold: float
+) -> bool:
     """Check if a triangle should be colorized based on its largest segment"""
     triangle_vertices = tri.simplices[triangle_index]
     p1 = points[triangle_vertices[0]][::-1]  # Convert to (x, y)
     p2 = points[triangle_vertices[1]][::-1]
     p3 = points[triangle_vertices[2]][::-1]
-    
-    triangle_points = np.array([p1, p2, p3])
-    largest_seg = largest_segment_triangle(triangle_points)
-    
-    return largest_seg >= threshold
 
-def update_matrix(matrix: np.ndarray, triangle: np.ndarray, color: tuple[int, int, int], threshold: float | int = 5, tri=None, points=None, triangle_index: int = -1) -> np.ndarray:
+    _ = np.array([p1, p2, p3])
+    # TODO: Implement largest_segment_triangle function
+    # largest_seg = largest_segment_triangle(triangle_points)
+    # return largest_seg >= threshold
+    return True  # Simplified logic for now
+
+
+def update_matrix(
+    matrix: np.ndarray,
+    triangle: np.ndarray,
+    color: tuple[int, int, int],
+    threshold: float | int = 5,
+    tri=None,
+    points=None,
+    triangle_index: int = -1,
+) -> np.ndarray:
     global COLORED_TRIANGLES, IS_COMPLETE
-    
+
     # Si déjà terminé, ne rien faire
     if IS_COMPLETE:
         return matrix
-    
+
     logger.debug("Changing the color of the triangle and eligible neighbors")
-    
+
     # Always colorize the clicked triangle
     triangle_points = np.array(triangle, dtype=np.int32)
-    largest_seg = largest_segment_triangle(triangle_points)
-    logger.debug(f"Main triangle largest segment: {largest_seg}")
+    # TODO: Implement largest_segment_triangle function
+    # largest_seg = largest_segment_triangle(triangle_points)
+    # logger.debug(f"Main triangle largest segment: {largest_seg}")
     cv.fillPoly(matrix, [triangle_points], color)
-    
+
     # Colorier les triangles voisins
     if tri is not None and points is not None and triangle_index >= 0:
-        neighbor_indices = get_neighbor_triangles(tri, triangle_index)
+        # TODO: Implement get_neighbor_triangles function
+        # neighbor_indices = get_neighbor_triangles(tri, triangle_index)
+        neighbor_indices = tri.neighbors[triangle_index]  # Using basic neighbor access
         logger.debug(f"Found {len(neighbor_indices)} neighbor triangles")
-        
+
         for neighbor_idx in neighbor_indices:
             # Get neighbor triangle points
             neighbor_vertices = tri.simplices[neighbor_idx]
             np1 = tuple(points[neighbor_vertices[0]][::-1])
             np2 = tuple(points[neighbor_vertices[1]][::-1])
             np3 = tuple(points[neighbor_vertices[2]][::-1])
-            
+
             neighbor_triangle = np.array([np1, np2, np3], dtype=np.int32)
             cv.fillPoly(matrix, [neighbor_triangle], color)
-    
+
     return matrix
 
+
 def handle_mouse_move(img, x, y, font, points, tri, win_name):
-    cv.putText(img, f"Position: ({x}, {y})", (10, 30), font, 0.7, COLORS["BLACK"], 2)
+    cv.putText(
+        img, f"Position: ({x}, {y})", (10, 30), font, 0.7, Colors.BLACK["value"], 2
+    )
     points = get_points_from_position(x, y, points=points, triangles=tri)
 
     if points is not None:
@@ -69,59 +92,63 @@ def handle_mouse_move(img, x, y, font, points, tri, win_name):
 
     else:
         cv.putText(
-            img, "Outside triangulation", (10, 60), font, 0.7, COLORS["BLACK"], 2
+            img, "Outside triangulation", (10, 60), font, 0.7, Colors.BLACK["value"], 2
         )
 
     cv.imshow(win_name, img)
+
 
 def handle_click(x, y, points, params, img, win_name, threshold: float = 1.0):
     global TRIANGLE_COLOR
     tri = params["tri"]
     (all_colors, number_col, size) = params["array_info"]
     logger.info(f"Left click: ({x}, {y})")
-    selected_color: tuple[int, int, int] = COLORS["RED"]
+    selected_color: tuple[int, int, int] = Colors.RED["value"]
     if x > number_col:
-        logger.debug(f"get color")
+        logger.debug("get color")
         y_color = (y // size) * size
-        selected_color = all_colors.get(y_color, COLORS["RED"])
+        selected_color = all_colors.get(y_color, Colors.RED["value"])
         TRIANGLE_COLOR = selected_color
     else:
-        logger.debug(f"fill triangle")
+        logger.debug("fill triangle")
         # Find triangle index and points
         mouse_point = np.array([y, x])
         triangle_index = tri.find_simplex(mouse_point)
-        
+
         if triangle_index >= 0:
-            triangle_points = get_points_from_position(x, y, points=points, triangles=tri)
-            
+            triangle_points = get_points_from_position(
+                x, y, points=points, triangles=tri
+            )
+
             if triangle_points is not None:
                 p1, p2, p3 = triangle_points
                 triangle = np.array([p1, p2, p3])
-                
+
                 # Update the persistent matrix stored in params with neighbor checking
                 params["matrix"] = update_matrix(
-                    params["matrix"], 
-                    triangle, 
-                    TRIANGLE_COLOR, 
+                    params["matrix"],
+                    triangle,
+                    TRIANGLE_COLOR,
                     threshold=threshold,
                     tri=tri,
                     points=points,
-                    triangle_index=triangle_index
+                    triangle_index=triangle_index,
                 )
-                
+
                 # Update the current image copy and display it
                 img = update_matrix(
-                    img, 
-                    triangle, 
-                    TRIANGLE_COLOR, 
+                    img,
+                    triangle,
+                    TRIANGLE_COLOR,
                     threshold=threshold,
                     tri=tri,
                     points=points,
-                    triangle_index=triangle_index
+                    triangle_index=triangle_index,
                 )
                 cv.imshow(win_name, img)
 
     logger.debug(f"Selected color: {selected_color}")
+
 
 def mouse_event(event: int, x: int, y: int, flags: int, params: Any | None):
     global TRIANGLE_COLOR
@@ -143,7 +170,7 @@ def mouse_event(event: int, x: int, y: int, flags: int, params: Any | None):
     elif event == cv.EVENT_RBUTTONDOWN:
         logger.info(f"Right click: ({x}, {y})")
         r, g, b = img[y, x]
-        cv.putText(img, f"{r},{g},{b}", (x, y), font, 1, COLORS["BLACK"], 2)
+        cv.putText(img, f"{r},{g},{b}", (x, y), font, 1, Colors.BLACK["value"], 2)
     else:
         pass_event = False
 
@@ -170,7 +197,7 @@ def display(
         "tri": tri,
         "points": points,
         "array_info": (all_colors, number_col, size),
-        "selected_color": COLORS["RED"],
+        "selected_color": Colors.RED["value"],
     }
 
     cv.setMouseCallback(win_name, mouse_event, param=params)
@@ -232,12 +259,12 @@ def create_color_panel(
 
     colors = (
         [
-            COLORS["RED"],
-            COLORS["GREEN"],
-            COLORS["BLUE"],
-            COLORS["CYAN"],
-            COLORS["MAGENTA"],
-            COLORS["WHITE"],
+            Colors.RED["value"],
+            Colors.GREEN["value"],
+            Colors.BLUE["value"],
+            Colors.CYAN["value"],
+            Colors.MAGENTA["value"],
+            Colors.WHITE["value"],
         ]
         if colors is None
         else colors

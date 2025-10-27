@@ -4,6 +4,7 @@ from subprocess import run
 import numpy as np
 import cv2 as cv
 from src.Timer.Timer import Timer
+from src.params import MIN_SCALE_COLOR, MAX_SCALE_COLOR
 
 
 @Timer()
@@ -27,7 +28,7 @@ def get_matrix(filename: str) -> np.ndarray | None:
     return np_frame
 
 
-def get_matrices(files: list[str] | None) -> list[np.ndarray] | None:
+def get_matrices(files: list[str] | None = None) -> list[np.ndarray] | None:
     if files is None:
         files = find_all_files()
         matricies = get_matrices(files=files if files is not None else [])
@@ -45,8 +46,8 @@ def get_matrices(files: list[str] | None) -> list[np.ndarray] | None:
 def filter_matricies(
     matricies: list[np.ndarray] | None,
     threshold: float | int = 127,
-    min: int = 0,
-    max: int = 255,
+    min: int = MIN_SCALE_COLOR,
+    max: int = MAX_SCALE_COLOR,
 ) -> list[np.ndarray] | None:
     if matricies is None:
         return None
@@ -58,8 +59,8 @@ def filter_matricies(
 
 
 def main():
-    files = find_all_files()
-    print(files)
+    mats = get_matrices()
+    _ = filter_matricies(mats)
 
 
 if __name__ == "__main__":
