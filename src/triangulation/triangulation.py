@@ -4,6 +4,8 @@ from src.IOHandler.reader import get_matrices, filter_matricies
 from loguru import logger
 from src.Timer.Timer import Timer
 import matplotlib.pyplot as plt
+from multiprocessing import Pool
+from src.params import NUMBER_MAX_THREADS
 
 
 @Timer()
@@ -20,7 +22,7 @@ def extract_points(raw_matrix: np.ndarray, color_point: int = 0) -> np.ndarray:
     return points.astype(np.uint64)
 
 
-@Timer()
+@Timer(level="SUCCESS")
 def triangulation(raw_matrix: np.ndarray) -> tuple[Delaunay, np.ndarray]:
     points = extract_points(raw_matrix)
     tri = Delaunay(points)
@@ -49,15 +51,27 @@ def display_triangulation(points: np.ndarray, tri: Delaunay) -> None:
     plt.show()
 
 
+@Timer(level="SUCCESS")
+def triangulation_threads(filtered_matricies) -> list[tuple]:
+    with Pool(min(NUMBER_MAX_THREADS, len(filtered_matricies))) as p:
+        results = p.map(triangulation, filtered_matricies)
+
+    results_tri_points = [(result[0], result[1]) for result in results]
+    return results_tri_points
+
+
 def main():
     matricies = get_matrices(None)
-    filtered_matricies = filter_matricies(
-        matricies=matricies
-    )  # convert to grey scale, then either push value to 0 or 255
-    if filtered_matricies is not None:
-        for mat in filtered_matricies:
-            tri, points = triangulation(mat)
-            display_triangulation(tri=tri, points=points)
+    filtered_matricies = filter_matricies(matricies=matricies)
+    if filtered_matricies is None:
+        return
+
+    tris, all_points = triangulation_threads(filtered_matricies=filtered_matricies)
+
+    for i in range(len(tris)):
+        tri = tris[i]
+        points = all_points[i]
+        display_triangulation(tri=tri, points=points)
 
 
 if __name__ == "__main__":
