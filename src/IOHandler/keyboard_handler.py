@@ -1,8 +1,9 @@
 import numpy as np
 import cv2 as cv
-from src.params import EXIT, STAY, MIN_SCALE_COLOR, MAX_SCALE_COLOR
+from src.params import EXIT, STAY, MIN_SCALE_COLOR, MAX_SCALE_COLOR, EXIT_SUCCESS
 from loguru import logger
 from typing import Any
+import sys
 
 
 def on_change(val):
@@ -58,7 +59,10 @@ def ask_color() -> None | tuple[int, int, int]:
 def keyboard_handler(delay: int = 20) -> tuple[int, Any]:
     key = cv.waitKey(delay) & 0xFF
     data = {}
-    if key == 27 or key == ord("q"):
+    if key == 27:
+        logger.success("Exiting")
+        sys.exit(EXIT_SUCCESS)
+    if key == ord("q"):
         logger.info("ESC/q pressed, closing window.")
         return EXIT, data
     if key == ord("c"):

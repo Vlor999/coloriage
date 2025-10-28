@@ -9,6 +9,7 @@ from src.params import TRIANGLE_COLOR
 from loguru import logger
 from src.colors.colors import Colors, CustomColor
 from typing import Union
+from src.matrix_operations.matrix_operations import scale
 
 START_POS_ZOOM: tuple[int, int] | None = None
 END_POS_ZOOM: tuple[int, int] | None = None
@@ -24,7 +25,6 @@ class MouseEventParams(TypedDict):
     points: np.ndarray
     array_info: tuple[dict[tuple[int, int], Union[Colors, CustomColor]], int, int]
     selected_color: tuple[int, int, int]
-    zoom_position: tuple[tuple[int, int], tuple[int, int]] | None
 
 
 def handle_mouse_move(
@@ -47,7 +47,7 @@ def handle_mouse_move(
     if IS_DRAWING_RECTANGLE and START_POS_ZOOM is not None:
         img = show_zoom_section(img, START_POS_ZOOM, (x, y))
         cv.putText(
-            img, "Drawing rectangle...", (10, 60), font, 0.7, Colors.RED["value"], 2
+            img, "Drawing zoom rectangle ...", (10, 60), font, 0.7, Colors.RED["value"], 2
         )
     else:
         # Normal triangle highlighting
@@ -119,14 +119,7 @@ def handle_left_click(
             threshold=threshold,
         )
 
-        img = update_matrix(
-            matrix=img,
-            mouse_point=mouse_point,
-            tri=tri,
-            points=points,
-            color=TRIANGLE_COLOR,
-            threshold=threshold,
-        )
+        img = params["matrix"]
         cv.imshow(win_name, img)
 
 
@@ -147,16 +140,17 @@ def show_zoom_section(
 
 
 def zoom_in_image(
-    img: np.ndarray, params: MouseEventParams, zoom_win_name: str = "zoom"
-) -> np.ndarray | None:
+    img: np.ndarray, zoom_win_name: str = "zoom"
+) -> None:
     global START_POS_ZOOM, END_POS_ZOOM
     if START_POS_ZOOM is None or END_POS_ZOOM is None:
         return None
     x_start, y_start = START_POS_ZOOM
     x_end, y_end = END_POS_ZOOM
     sub_matrix = img[y_start:y_end, x_start:x_end].copy()
+    scaled_matrix = scale(matrix=sub_matrix, upscale_coef=4)
     cv.namedWindow(zoom_win_name)
-    cv.imshow(zoom_win_name, sub_matrix)
+    cv.imshow(zoom_win_name, scaled_matrix)
 
     while True:
         escape_value, _ = keyboard_handler()
@@ -164,7 +158,6 @@ def zoom_in_image(
             break
 
     cv.destroyWindow(zoom_win_name)
-    return sub_matrix
 
 
 def mouse_event(
@@ -177,13 +170,7 @@ def mouse_event(
     img = params["matrix"].copy()
     tri = params["tri"]
     points = params["points"]
-    zoom_position = params["zoom_position"]
     font = cv.FONT_HERSHEY_SIMPLEX
-
-    if zoom_position is not None:
-        (start_x, start_y), (end_x, end_y) = zoom_position
-        x = x + start_x
-        y = y + start_y
 
     if event == cv.EVENT_MOUSEMOVE:
         handle_mouse_move(
@@ -191,7 +178,7 @@ def mouse_event(
         )
     elif event == cv.EVENT_LBUTTONDOWN:
         if not IS_DRAWING_RECTANGLE:
-            handle_left_click(x, y, points, params, img, win_name)
+            handle_left_click(x=x, y=y, points=points, params=params, img=img, win_name=win_name)
     elif event == cv.EVENT_RBUTTONDOWN:
         logger.info(f"START holding right button at ({x}, {y})")
         START_POS_ZOOM = (x, y)
@@ -203,7 +190,7 @@ def mouse_event(
 
         # Show final rectangle
         if START_POS_ZOOM is not None:
-            _ = zoom_in_image(img, params=params)
+            zoom_in_image(img)
             logger.info(f"Rectangle drawn from {START_POS_ZOOM} to {END_POS_ZOOM}")
 
         # Reset zoom positions

@@ -102,8 +102,7 @@ def display(
         "tri": tri,
         "points": points,
         "array_info": (all_colors, number_col, size),
-        "selected_color": Colors.RED["value"],
-        "zoom_position": None,
+        "selected_color": Colors.RED["value"]
     }
 
     cv.setMouseCallback(win_name, mouse_event, param=params)

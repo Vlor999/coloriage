@@ -38,7 +38,10 @@ def update_matrix(
 
 
 def fill_triangle(
-    matrix: np.ndarray, vertices, points: np.ndarray, color: tuple[int, int, int]
+    matrix: np.ndarray,
+    vertices: np.ndarray,
+    points: np.ndarray,
+    color: tuple[int, int, int],
 ) -> None:
     p1 = tuple(points[vertices[0]][::-1])
     p2 = tuple(points[vertices[1]][::-1])
@@ -50,9 +53,12 @@ def fill_triangle(
 
 
 def fill_background(
-    matrix: np.ndarray, vertices, points: np.ndarray, color: tuple[int, int, int]
+    matrix: np.ndarray,
+    vertices: np.ndarray | None,
+    points: np.ndarray,
+    color: tuple[int, int, int],
 ) -> None:
-    pass
+    logger.debug("Starting to fill the background")
 
 
 def dist_2(p1: np.ndarray, p2: np.ndarray) -> float:
@@ -92,7 +98,10 @@ def region_growing(
     triangle_id = tri.find_simplex(mouse_point)
 
     if triangle_id == -1:
-        logger.warning("Clicked point is outside the triangulation")
+        logger.warning(
+            "Clicked point is outside the triangulation, filling the background"
+        )
+        fill_background(matrix=matrix, vertices=None, points=points, color=color)
         return
 
     to_see = deque()
