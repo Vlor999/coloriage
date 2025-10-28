@@ -26,11 +26,18 @@ int main(int argc, char** argv) {
     }
 
     for(string file: files){
-        Mat matrix = display_image(file, "Display Image");
-        Mat black_white_mat = filter_matrix(matrix);
-        if (black_white_mat.empty()) {
+        Mat matrix = get_image_from_filename(file, "Original Image");
+        if (matrix.empty()) {
             return EXIT_FAILURE;
         }
+        
+        Mat filtered_matrix = filter_matrix(matrix);
+        if (filtered_matrix.empty()) {
+            spdlog::error("Failed to filter matrix");
+            return EXIT_FAILURE;
+        }
+        
+        display_image_mat(filtered_matrix, "Filtered Image");
     }
 
     return EXIT_SUCCESS;

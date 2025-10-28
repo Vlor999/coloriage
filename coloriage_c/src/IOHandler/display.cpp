@@ -6,15 +6,23 @@
 using namespace cv;
 using namespace std;
 
-Mat display_image(const string& filename, const string& win_name) {
+Mat get_image_from_filename(const string& filename, const string& win_name) {
     Mat image = imread(filename, IMREAD_COLOR);
 
     if (image.empty()) {
         spdlog::error("❌ No image data found for file: {}", filename);
         return Mat();
     }
+    return image;
+}
 
-    spdlog::info("✅ Image loaded successfully: {}", filename);
+void display_image_mat(const Mat& image, const string& win_name) {
+    if (image.empty()) {
+        spdlog::error("❌ No image data found for matrix");
+        return;
+    }
+
+    spdlog::info("✅ Displaying processed matrix");
 
     namedWindow(win_name, WINDOW_AUTOSIZE);
     imshow(win_name, image);
@@ -29,5 +37,4 @@ Mat display_image(const string& filename, const string& win_name) {
     }
 
     destroyAllWindows();
-    return image;
 }

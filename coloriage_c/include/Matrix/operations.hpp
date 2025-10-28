@@ -4,4 +4,4 @@
 using namespace cv;
 
 
-Mat filter_matrix(Mat matrix);
+Mat filter_matrix(const Mat& matrix);
