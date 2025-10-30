@@ -1,11 +1,5 @@
-#include "logger/logger.hpp"
-#include "spdlog/spdlog.h"
-#include "spdlog/sinks/basic_file_sink.h"
-#include "spdlog/sinks/stdout_color_sinks.h"
-#include <iostream>
-#include <vector>
+#include "Logger/logger.hpp"
 
-using namespace std;
 
 void logfile(const string& filename)
 {
@@ -19,7 +13,7 @@ void logfile(const string& filename)
         
         // Create file sink
         auto file_sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(log_file, true);
-        file_sink->set_level(spdlog::level::debug);
+        file_sink->set_level(spdlog::level::trace);
         
         // Create logger with multiple sinks
         std::vector<spdlog::sink_ptr> sinks{console_sink, file_sink};

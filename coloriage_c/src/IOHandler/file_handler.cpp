@@ -1,14 +1,4 @@
-#include <cstdlib>
-#include <cstdio>
-#include <string>
-#include <iostream>
-#include <memory>
-#include <stdexcept>
-#include <array>
-#include <vector>
-#include "spdlog/spdlog.h"
-
-using namespace std;
+#include "IOHandler/file_handler.hpp"
 
 vector<string> exec(const char* cmd) {
     array<char, 128> buffer;

@@ -3,6 +3,7 @@
 #include <string>
 #include "IOHandler/display.hpp"
 #include "IOHandler/file_handler.hpp"
+#include "Matrix/Triangulation/triangulation.hpp"
 #include "Matrix/operations.hpp"
 #include "Logger/logger.hpp"
 #include "spdlog/spdlog.h"
@@ -26,7 +27,8 @@ int main(int argc, char** argv) {
     }
 
     for(string file: files){
-        Mat matrix = get_image_from_filename(file, "Original Image");
+        debug("File: {}", file);
+        const Mat matrix = get_image_from_filename(file, "Original Image");
         if (matrix.empty()) {
             return EXIT_FAILURE;
         }
@@ -37,7 +39,9 @@ int main(int argc, char** argv) {
             return EXIT_FAILURE;
         }
         
-        display_image_mat(filtered_matrix, "Filtered Image");
+        // display_image_mat(filtered_matrix, "Filtered Image");
+        Delaunay triangulation =  triangulation_delaunay(filtered_matrix);
+        display_image_triangle(triangulation, filtered_matrix, "Current triangle");
     }
 
     return EXIT_SUCCESS;
