@@ -1,16 +1,4 @@
-#include <iostream>
-#include <opencv2/opencv.hpp>
-#include <string>
-#include "IOHandler/display.hpp"
-#include "IOHandler/file_handler.hpp"
-#include "Matrix/Triangulation/triangulation.hpp"
-#include "Matrix/operations.hpp"
-#include "Logger/logger.hpp"
-#include "spdlog/spdlog.h"
-
-using namespace cv;
-using namespace std;
-using namespace spdlog;
+#include "main.hpp"
 
 
 int main(int argc, char** argv) {
@@ -41,7 +29,10 @@ int main(int argc, char** argv) {
         
         // display_image_mat(filtered_matrix, "Filtered Image");
         Delaunay triangulation =  triangulation_delaunay(filtered_matrix);
-        display_image_triangle(triangulation, filtered_matrix, "Current triangle");
+        int continue_display = display_image_triangle(triangulation, filtered_matrix, "Current triangle");
+        if(!continue_display){
+            return EXIT_SUCCESS;
+        }
     }
 
     return EXIT_SUCCESS;

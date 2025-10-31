@@ -12,7 +12,7 @@ Delaunay triangulation_delaunay(const Mat& matrix) {
     
     // Apply threshold to ensure binary image (0 or 255)
     Mat binary_matrix;
-    threshold(matrix, binary_matrix, 127, 255, THRESH_BINARY);
+    threshold(matrix, binary_matrix, (MIN_SCALE_COLOR + MAX_SCALE_COLOR) >> 1, MAX_SCALE_COLOR, THRESH_BINARY);
     
     // Extract black points (value 0) as vertices for triangulation
     vector<CGALPoint> points;
@@ -84,9 +84,9 @@ Mat render_triangulation(const Delaunay& dt, const Mat& original_matrix) {
         cv::Point cv_p3(static_cast<int>(p3.x()), static_cast<int>(p3.y()));
         
         // Draw triangle edges
-        line(result, cv_p1, cv_p2, Scalar(0, 255, 0), 1, LINE_AA); // Green edges
-        line(result, cv_p2, cv_p3, Scalar(0, 255, 0), 1, LINE_AA);
-        line(result, cv_p3, cv_p1, Scalar(0, 255, 0), 1, LINE_AA);
+        line(result, cv_p1, cv_p2, Scalar(MIN_SCALE_COLOR, MAX_SCALE_COLOR, MIN_SCALE_COLOR), 1, LINE_AA);
+        line(result, cv_p2, cv_p3, Scalar(MIN_SCALE_COLOR, MAX_SCALE_COLOR, MIN_SCALE_COLOR), 1, LINE_AA);
+        line(result, cv_p3, cv_p1, Scalar(MIN_SCALE_COLOR, MAX_SCALE_COLOR, MIN_SCALE_COLOR), 1, LINE_AA);
     }
     
     // Draw vertices as red circles
@@ -94,7 +94,7 @@ Mat render_triangulation(const Delaunay& dt, const Mat& original_matrix) {
          vit != dt.finite_vertices_end(); ++vit) {
         CGALPoint p = vit->point();
         cv::Point cv_p(static_cast<int>(p.x()), static_cast<int>(p.y()));
-        circle(result, cv_p, 2, Scalar(0, 0, 255), -1); // Red vertices
+        circle(result, cv_p, 2, Scalar(MIN_SCALE_COLOR, MIN_SCALE_COLOR, MAX_SCALE_COLOR), -1); // Red vertices
     }
     
     spdlog::info("Triangulation visualization completed");

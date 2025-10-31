@@ -10,6 +10,7 @@
 #include <set>
 #include "spdlog/spdlog.h"
 #include "Logger/logger.hpp"
+#include "IOHandler/display.hpp"
 
 using namespace cv;
 using namespace spdlog;

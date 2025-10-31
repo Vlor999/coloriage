@@ -10,6 +10,7 @@
 #include <array>
 #include <random>
 #include "spdlog/spdlog.h"
+#include "IOHandler/display.hpp"
 
 using namespace cv;
 using namespace std;

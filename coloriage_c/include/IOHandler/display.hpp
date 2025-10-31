@@ -22,22 +22,33 @@ using namespace cv;
 using namespace std;
 using namespace spdlog;
 
+constexpr int MIN_SCALE_COLOR = 0;
+constexpr int MAX_SCALE_COLOR = 255;
+constexpr float THRESHOLD = 7.0;
+
+struct ColorData {
+    Mat mat;
+    string window_name;
+    int r = 0, g = 0, b = 0;
+};
+
 class Delaunay_Matrix{
     public:
         Mat image;
         Delaunay triangulation;
         string win_name;
-        int key;
+        Scalar color;
 };
 
 Mat get_image_from_filename(const string& filename, const string& win_name);
 void display_image_mat(const Mat& image, const string& win_name);
-void display_image_triangle(const Delaunay& triangulation, const Mat& image, const string& win_name);
 bool isInside(CGALPoint p1, CGALPoint p2, CGALPoint p3, CGALPoint expectedPoint);
-void draw_matrix_full_triangle(Mat& image, Face_handle fit);
-void draw_matrix_triangle(Mat& image, Finite_faces_iterator fit, const string& win_name);
-void display_image_triangle(const Delaunay& triangulation, const Mat& image, const string& win_name);
+void draw_matrix_full_triangle(Delaunay_Matrix* dm, Face_handle fit);
+void draw_matrix_triangle(Delaunay_Matrix* dm, Finite_faces_iterator fit);
+bool display_image_triangle(const Delaunay& triangulation, const Mat& image, const string& win_name);
 float dist_2(const CGALPoint& p1, const CGALPoint& p2);
 float max_length(const Finite_faces_iterator& fit);
+void color_selector(Delaunay_Matrix* dm, string win_name);
+void on_trackbar(int, void* userdata);
 
 #endif // DISPLAY_HPP

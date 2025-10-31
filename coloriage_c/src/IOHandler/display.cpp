@@ -54,7 +54,9 @@ bool isInside(CGALPoint p1, CGALPoint p2, CGALPoint p3, CGALPoint expectedPoint)
     return (a >= 0 && b >= 0 && c >= 0);
 }
 
-void draw_matrix_full_triangle(Mat& image, Face_handle fit) {
+void draw_matrix_full_triangle(Delaunay_Matrix* dm, Face_handle fit) {
+    Mat image = dm->image;
+    Scalar selected_color = dm->color;
     if (image.channels() != 3){
         cvtColor(image, image, COLOR_GRAY2BGR);
     }
@@ -76,12 +78,14 @@ void draw_matrix_full_triangle(Mat& image, Face_handle fit) {
     fillContAll.push_back(cv_p3);
     
     // Create a filled triangle with a distinct color
-    cv::fillPoly(image, fillContAll, cv::Scalar(0, 128, 255)); // Orange color
+    cv::fillPoly(image, fillContAll, selected_color);
+    dm->image = image;
     
-    spdlog::info("Triangle filled and displayed");
+    spdlog::trace("Triangle filled and displayed");
 }
 
-void draw_matrix_triangle(Mat& image, Finite_faces_iterator fit, const string& win_name) {
+void draw_matrix_triangle(Delaunay_Matrix* dm, Finite_faces_iterator fit) {
+    Mat image = dm->image.clone();
     Mat result;
     if (image.channels() == 3)
         result = image.clone();
@@ -99,17 +103,14 @@ void draw_matrix_triangle(Mat& image, Finite_faces_iterator fit, const string& w
     cv::Point cv_p3(static_cast<int>(p3.x()), static_cast<int>(p3.y()));
 
     // Draw triangle edges with thicker lines for better visibility
-    line(result, cv_p1, cv_p2, Scalar(0, 255, 0), 2, LINE_AA); // Green edges
-    line(result, cv_p2, cv_p3, Scalar(0, 255, 0), 2, LINE_AA);
-    line(result, cv_p3, cv_p1, Scalar(0, 255, 0), 2, LINE_AA);
-
-    // Update the image
-    image = result.clone();
+    line(result, cv_p1, cv_p2, dm->color, 2, LINE_AA);
+    line(result, cv_p2, cv_p3, dm->color, 2, LINE_AA);
+    line(result, cv_p3, cv_p1, dm->color, 2, LINE_AA);
 
     // Refresh the display
-    imshow(win_name, image);
+    imshow(dm->win_name, result);
     
-    spdlog::info("Triangle outline highlighted");
+    spdlog::trace("Triangle outline highlighted");
 }
 
 float max_length(const Finite_faces_iterator& fit) {
@@ -126,19 +127,15 @@ float max_length(const Finite_faces_iterator& fit) {
 
 static void onMouse(int event, int x, int y, int flags, void* userdata) {
     Delaunay_Matrix* dm = static_cast<Delaunay_Matrix*>(userdata);
-    int key = dm->key;
-    cout << key << endl;
-    if (key == 'd'){
-        spdlog::info("Double-click detected at ({}, {}), starting region growing", x, y);
-        region_growing(x, y, userdata, 7.0);
-        dm->key = 0;
+    trace("Current event: {}", event);
+
+    if (event == EVENT_LBUTTONDOWN || event == EVENT_LBUTTONDOWN){
+        spdlog::info("Click detected at ({}, {}), starting region growing", x, y);
+        region_growing(x, y, userdata, THRESHOLD);
         return;
     }
 
-    spdlog::debug("Mouse click at position: ({}, {})", x, y);
-
     CGALPoint mousePoint(x, y);
-
     bool found_triangle = false;
 
     for (Finite_faces_iterator fit = dm->triangulation.finite_faces_begin();
@@ -149,40 +146,103 @@ static void onMouse(int event, int x, int y, int flags, void* userdata) {
         CGALPoint p3 = fit->vertex(2)->point();
 
         if (isInside(p1, p2, p3, mousePoint)) {
-            spdlog::info("Triangle found at click position");
-            Mat img = dm->image.clone();
-            draw_matrix_triangle(img, fit, dm->win_name);
+            spdlog::trace("Triangle found at click position");
+            draw_matrix_triangle(dm, fit);
             found_triangle = true;
             break;
         }
     }
 
     if (!found_triangle){
-        spdlog::warn("Click is outside of the triangulation");
+        spdlog::info("Mouse is outside of the triangulation");
     }
     
 }
 
-void display_image_triangle(const Delaunay& triangulation, const Mat& image, const string& win_name){
+void on_trackbar(int, void* userdata) {
+    ColorData* data = static_cast<ColorData*>(userdata);
+    int r = getTrackbarPos("Red", data->window_name);
+    int g = getTrackbarPos("Green", data->window_name);
+    int b = getTrackbarPos("Blue", data->window_name);
+
+    data->r = r;
+    data->g = g;
+    data->b = b;
+
+    // Fill background
+    data->mat.setTo(Scalar(b, g, r));
+
+    // Choose text color for contrast
+    int avg = (r + g + b) / 3;
+    Scalar text_color = (avg > (MIN_SCALE_COLOR + MAX_SCALE_COLOR) >> 1) ? Scalar(MIN_SCALE_COLOR, MIN_SCALE_COLOR, MIN_SCALE_COLOR) : Scalar(MAX_SCALE_COLOR, MAX_SCALE_COLOR, MAX_SCALE_COLOR);
+
+    putText(data->mat, cv::format("RGB: (%d, %d, %d)", data->r, data->g, data->b),
+            Point(10, 30), FONT_HERSHEY_COMPLEX_SMALL, 0.7, text_color, 2);
+
+    imshow(data->window_name, data->mat);
+}
+
+
+void color_selector(Delaunay_Matrix* dm, string win_name){
+    ColorData data;
+    data.window_name = win_name;
+    data.mat = Mat::zeros(300, 300, CV_8UC3);
+
+    namedWindow(win_name, WINDOW_AUTOSIZE);
+
+    createTrackbar("Red",   win_name, nullptr, MAX_SCALE_COLOR, on_trackbar, &data);
+    createTrackbar("Green", win_name, nullptr, MAX_SCALE_COLOR, on_trackbar, &data);
+    createTrackbar("Blue",  win_name, nullptr, MAX_SCALE_COLOR, on_trackbar, &data);
+
+    // Initialize display once
+    on_trackbar(0, &data);
+
+    Scalar selected_color(0, 0, 0);
+
+    while (true) {
+        int key = waitKey(20) & 0xFF;
+        if (key == 27 || key == 'q') {
+            spdlog::warn("ESC/q pressed, closing color selector.");
+            break;
+        }
+        if (key == 13) {  // Enter key
+            selected_color = Scalar(data.b, data.g, data.r);
+            spdlog::info("✅ Color selected: RGB({}, {}, {}) -> BGR({}, {}, {})",
+                         data.r, data.g, data.b, data.b, data.g, data.r);
+            break;
+        }
+    }
+
+    destroyWindow(win_name);
+    dm->color = Scalar(data.b, data.g, data.r);
+}
+
+bool display_image_triangle(const Delaunay& triangulation, const Mat& image, const string& win_name){
     static Delaunay_Matrix dm;
     dm.image = image.clone(); 
     dm.triangulation = triangulation;
     dm.win_name = win_name;
-    dm.key = 0; // initially no key pressed
+    dm.color = cv::Scalar(MIN_SCALE_COLOR, MIN_SCALE_COLOR, MAX_SCALE_COLOR);
 
     namedWindow(win_name, WINDOW_AUTOSIZE);
     setMouseCallback(win_name, onMouse, &dm);
     imshow(win_name, image);
 
+    bool keep_showing = true;
+
     while (true) {
         int key = waitKey(20);
-        if (key == 27 || key == 'q') break;
-
-        // Store 'd' key state in dm
-        if (key == 'd' || key == 0) {
-            dm.key = key;
+        if (key == 27) {
+            return false;
+        }
+        if(key == 'q'){
+            break;
+        }
+        if (key == 'c'){
+            color_selector(&dm, "Color selector");
         }
     }
 
     destroyWindow(win_name);
+    return true;
 }
