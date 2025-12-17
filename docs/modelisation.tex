@@ -1,0 +1,117 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{enumitem}
+
+\title{Modelisation Surfacique : Coloriage de sketchs}
+\author{charles.breton63 }
+\date{October 2025}
+
+\begin{document}
+\maketitle
+
+\section{Objectif de la méthode}
+Le problème à résoudre est le suivant : comment permettre à un utilisateur de colorier de manière interactive un croquis dessiné à la main, tout en respectant les délimitations de zones définies par les traits du dessin ? 
+
+Les croquis présentent plusieurs défis majeurs :
+\begin{itemize}
+    \item Présence de multiples niveaux de gris dans les traits
+    \item Traits parfois discontinus ne formant pas de zones fermées
+    \item Nécessité de distinguer automatiquement les frontières entre zones à colorier
+    \item Besoin d'une interaction utilisateur simple et intuitive
+\end{itemize}
+
+L'objectif est donc de créer un programme capable de segmenter intelligemment un croquis en zones coloriables, tout en gérant les imperfections inhérentes aux dessins faits à la main.
+
+\section{Résumé de la méthode}
+Notre approche repose sur trois étapes principales :
+
+\textbf{1. Prétraitement de l'image :} Simplification des niveaux de gris en une image binaire (noir/blanc) par seuillage, permettant d'extraire uniquement les traits significatifs du croquis.
+
+\textbf{2. Triangulation de Delaunay :} Construction d'un maillage triangulaire à partir des points sélectionnés, servant de structure sous-jacente pour la segmentation des zones.
+
+\textbf{3. Segmentation et coloriage :} Identification des régions coloriables par regroupement de triangles adjacents, avec une interface interactive permettant à l'utilisateur de sélectionner et colorier les zones souhaitées.
+
+Cette méthode permet de transformer un croquis complexe en un ensemble de régions bien définies, tout en préservant les caractéristiques visuelles du dessin original (cf Figure 1).
+
+\begin{figure}[htp]
+    \includegraphics[width=13cm]{Images/dino_dinoPoints.png}
+    \caption{Comparaison entre le croquis en niveau de gris et le croquis en noir et blanc}
+    \label{fig:k-mer-log}
+\end{figure}
+
+\section{Description technique de la méthode}
+
+\subsection{Prétraitement : Binarisation et extraction de points}
+\textbf{Algorithme de seuillage :}
+\begin{itemize}
+    \item Analyse de chaque pixel de l'image source
+    \item Application d'un seuil de luminosité : pixels avec valeur RGB inférieure au seuil $\rightarrow$ (0,0,0), autres pixels $\rightarrow$ (255,255,255)
+    \item Sélection du seuil optimal pour maximiser la rétention des traits tout en minimisant le bruit
+    \item Résultat : ensemble de points noirs représentant les contours du croquis
+\end{itemize}
+
+\subsection{Triangulation de Delaunay}
+\textbf{Propriétés mathématiques utilisées :}
+La triangulation de Delaunay maximise le plus petit angle de tous les triangles, évitant ainsi les triangles trop « allongés ». Cette propriété est cruciale pour une segmentation cohérente des zones.
+
+\textbf{Algorithmes envisagés :}
+\begin{itemize}
+    \item Algorithme incrémental de Bowyer-Watson
+    \item Utilisation de bibliothèques optimisées (SciPy pour Python, CGAL pour C++)
+\end{itemize}
+
+\textbf{Entrée :} Ensemble de points 2D $(x_i, y_i)$ extraits de l'image binaire
+
+\textbf{Sortie :} Maillage triangulaire où chaque triangle est défini par trois sommets
+
+\subsection{Segmentation et croissance de régions}
+\textbf{Algorithme de region growing :}
+\begin{enumerate}
+    \item L'utilisateur clique sur un point de l'image
+    \item Identification du triangle contenant ce point
+    \item Propagation par adjacence : exploration des triangles voisins
+    \item Critère d'arrêt : détection d'un triangle « frontière » (contenant suffisamment de pixels noirs)
+    \item Tous les triangles explorés forment une région et sont coloriés avec la couleur sélectionnée
+\end{enumerate}
+
+\textbf{Critère de frontière :} Un triangle est considéré comme frontière si le nombre de pixels noirs qu'il contient dépasse un seuil prédéfini (par exemple, 30\% de sa surface).
+
+\subsection{Outils et bibliothèques informatiques}
+\textbf{Pour l'implémentation Python :}
+\begin{itemize}
+    \item \texttt{NumPy} : manipulation de matrices et opérations sur images
+    \item \texttt{SciPy.spatial.Delaunay} : calcul de la triangulation de Delaunay
+    \item \texttt{OpenCV} ou \texttt{PIL} : lecture et traitement d'images
+    \item \texttt{Matplotlib} ou bibliothèque GUI : affichage interactif et gestion des événements souris
+\end{itemize}
+
+\textbf{Pour l'implémentation C++ (optimisation) :}
+\begin{itemize}
+    \item \texttt{CGAL} (Computational Geometry Algorithms Library) : triangulation de Delaunay
+    \item \texttt{OpenCV} : traitement d'image
+    \item Interface Python-C++ via \texttt{pybind11} pour combiner performance et facilité d'utilisation
+\end{itemize}
+
+\subsection{Gestion des cas limites}
+\textbf{Traits discontinus :}
+\begin{itemize}
+    \item Détection de petites discontinuités par analyse de la distance entre points adjacents
+    \item Application d'un algorithme de fermeture morphologique pour combler les petits trous
+    \item Alternative : ajustement du seuil de détection de frontière pour que la région s'arrête naturellement
+\end{itemize}
+
+\textbf{Zones ambiguës :}
+Si une zone n'est pas clairement délimitée, l'algorithme peut :
+\begin{itemize}
+    \item S'arrêter au premier signe d'ambiguïté et laisser l'utilisateur décider
+    \item Utiliser des heuristiques basées sur la cohérence des triangles voisins
+\end{itemize}
+
+\end{document}
+
+

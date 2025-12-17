@@ -1,6 +1,7 @@
 from loguru import logger
 import numpy as np
 from src.Timer.Timer import Timer
+import cv2 as cv
 
 
 @Timer()
@@ -27,3 +28,11 @@ def scale(matrix: np.ndarray, upscale_coef: float | int, dtype=None) -> np.ndarr
         f"Final image have the size: ({nl}, {nc}, {n_color}) -> ({nl_final}, {nc_final}, {n_color})"
     )
     return output_matrix.astype(mat_dtype)
+
+@Timer()
+def clean_and_sharpen(img):
+    return img
+
+def clean_matricies(matricies: list[np.ndarray]) -> list[np.ndarray]:
+    return [clean_and_sharpen(mat) for mat in matricies]
+

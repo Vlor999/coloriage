@@ -11,10 +11,15 @@ from src.params import NUMBER_MAX_THREADS
 @Timer()
 def extract_points(raw_matrix: np.ndarray, color_point: int = 0) -> np.ndarray:
     logger.debug("Starting to extract interesting points")
+    nl, nc = raw_matrix.shape
+
+    raw_matrix[0,0] = color_point
+    raw_matrix[nl - 1,0] = color_point
+    raw_matrix[0,nc-1] = color_point
+    raw_matrix[nl-1,nc-1] = color_point
 
     points = np.argwhere(raw_matrix == color_point)
 
-    nl, nc = raw_matrix.shape
     length = len(points)
 
     logger.debug(f"Extracted values: {length}/{nl * nc}")
@@ -47,7 +52,7 @@ def get_points_from_position(
 
 def display_triangulation(points: np.ndarray, tri: Delaunay) -> None:
     plt.triplot(points[:, 0], points[:, 1], tri.simplices)
-    plt.plot(points[:, 0], points[:, 1], "o")
+    plt.plot(points[:, 0], points[:, 1])
     plt.show()
 
 
@@ -66,11 +71,11 @@ def main():
     if filtered_matricies is None:
         return
 
-    tris, all_points = triangulation_threads(filtered_matricies=filtered_matricies)
+    results_tri_points = triangulation_threads(filtered_matricies=filtered_matricies)
 
-    for i in range(len(tris)):
-        tri = tris[i]
-        points = all_points[i]
+    for i in range(len(results_tri_points)):
+        tri = results_tri_points[i][0]
+        points = results_tri_points[i][1]
         display_triangulation(tri=tri, points=points)
 
 

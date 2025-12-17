@@ -1,3 +1,4 @@
+from time import sleep
 import numpy as np
 import cv2 as cv
 from loguru import logger
@@ -14,7 +15,8 @@ def update_matrix(
     points: np.ndarray | None,
     tri: Delaunay,
     color: tuple[int, int, int] = Colors.RED["value"],
-    threshold: float | int = 7.0,
+    threshold: float | int = 4.0,
+    display_step_by_step: bool = False,
 ) -> np.ndarray:
     logger.debug("Changing the color of the triangle and eligible neighbors")
     if mouse_point is None:
@@ -24,6 +26,10 @@ def update_matrix(
     if points is None:
         logger.warning("The points is None")
         raise Exception("Pooints point is None")
+    
+    nl, nc, _ = matrix.shape
+
+    threshold = threshold / 1.5 if nl * nc <= 283244 * 1.1 else threshold
 
     region_growing(
         matrix=matrix,
@@ -32,6 +38,7 @@ def update_matrix(
         points=points,
         threshold=threshold,
         mouse_point=mouse_point,
+        display_step_by_step=display_step_by_step,
     )
 
     return matrix
@@ -51,14 +58,6 @@ def fill_triangle(
 
     cv.fillPoly(matrix, [triangle_points], color)
 
-
-def fill_background(
-    matrix: np.ndarray,
-    vertices: np.ndarray | None,
-    points: np.ndarray,
-    color: tuple[int, int, int],
-) -> None:
-    logger.debug("Starting to fill the background")
 
 
 def dist_2(p1: np.ndarray, p2: np.ndarray) -> float:
@@ -93,6 +92,7 @@ def region_growing(
     points: np.ndarray,
     threshold: float | int,
     mouse_point: np.ndarray,
+    display_step_by_step: bool = False,
 ) -> None:
     logger.debug("🏁 Starting the region growing")
     triangle_id = tri.find_simplex(mouse_point)
@@ -101,7 +101,6 @@ def region_growing(
         logger.warning(
             "Clicked point is outside the triangulation, filling the background"
         )
-        fill_background(matrix=matrix, vertices=None, points=points, color=color)
         return
 
     to_see = deque()
@@ -118,12 +117,13 @@ def region_growing(
         vert = tri.simplices[current]
         fill_triangle(matrix=matrix, vertices=vert, points=points, color=color)
 
+        if display_step_by_step:
+            cv.imshow("Region Growing", matrix)
+            cv.waitKey(10)
+
         for neighbor_idx in neighbors:
             if neighbor_idx == -1:
                 logger.warning("No neighboor for this triangle")
-                fill_background(
-                    matrix=matrix, vertices=vert, points=points, color=color
-                )
                 continue
             if (neighbor_idx not in seen_triangle) and (neighbor_idx not in to_see):
                 size_2 = get_max_length_2(neighbor_idx, tri=tri, points=points)
@@ -135,3 +135,5 @@ def region_growing(
     logger.info(
         f"Mean: {np.mean(sizes)}, Max: {np.max(sizes)}, Min: {np.min(sizes)}, Number of value: {len(sizes)}"
     )
+    if display_step_by_step:
+        cv.destroyAllWindows()

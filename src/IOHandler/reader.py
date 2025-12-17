@@ -45,7 +45,7 @@ def get_matrices(files: list[str] | None = None) -> list[np.ndarray] | None:
 @Timer()
 def filter_matricies(
     matricies: list[np.ndarray] | None,
-    threshold: float | int = 127,
+    threshold: float | int = 200,
     min: int = MIN_SCALE_COLOR,
     max: int = MAX_SCALE_COLOR,
 ) -> list[np.ndarray] | None:

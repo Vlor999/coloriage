@@ -81,7 +81,7 @@ def handle_left_click(
     params: MouseEventParams | None,
     img: np.ndarray,
     win_name: str,
-    threshold: float | int = 7.0,
+    threshold: float | int = 4.0,
 ) -> None:
     global TRIANGLE_COLOR
     if params is None:
